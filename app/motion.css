@@ -1,0 +1,44 @@
+/* ==========================================================================
+   motion.css — the few CSS rules that belong to the motion system (lib/motion.ts, components/motion/*).
+   Loaded just before fast.css, so fast.css still has the last word (tap response, reduced motion).
+   Variables only — no fixed colours — so it needs no dark-theme counterpart.
+   ========================================================================== */
+
+/* 1. Lenis (components/motion/smooth-scroll.tsx).
+   Mirrors the relevant rules of lenis/dist/lenis.css. Two are left out on purpose:
+   - `html.lenis { height: auto }` — this app scrolls the document itself and does not set a fixed html height;
+   - `.lenis-stopped { overflow: clip }` — the scroll lock (useScrollLock) swallows wheel events instead, so the
+     scrollbar never disappears and the page never shifts sideways while a dialog is open. */
+html.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+
+html.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+
+/* 2. Page transitions (components/dashboard/dashboard.tsx).
+   The wrapper is the positioning context framer-motion's `popLayout` needs: the page that is leaving is lifted out of
+   the flow, so the new page takes its place at once and nothing waits for the old one to finish fading. */
+.page-stage {
+  position: relative;
+}
+
+/* 3. Dropdown anchor: scale/translate from the bell, where the arrow of the panel points. */
+.notification-panel {
+  transform-origin: calc(100% - 32px) -8px;
+}
+
+/* 4. Images (components/shared/fade-image.tsx): invisible until decoded, then a short fade.
+   An animation (not a transition) so it never fights the per-component `transition` rules on photos. */
+img[data-fade]:not([data-loaded]) {
+  opacity: 0;
+}
+
+img[data-fade][data-loaded] {
+  animation: mo-img-in .24s ease-out;
+}
+
+@keyframes mo-img-in {
+  from { opacity: 0; }
+}

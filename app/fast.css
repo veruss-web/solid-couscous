@@ -1,0 +1,364 @@
+/* ==========================================================================
+   fast.css — respons ketukan instan. Dimuat paling akhir (app/layout.tsx), jadi menang atas aturan lama tanpa menyentuh globals.css
+   (dark-theme.generated.css dibuat dari globals.css; file ini tidak ikut digenerate dan tidak berisi warna tetap: hanya variabel tema).
+   1. Tidak ada jeda ketuk: touch-action: manipulation menghapus penantian double-tap-zoom di HP.
+   2. Umpan balik di jari: tombol mengecil sedikit begitu disentuh (:active), tanpa menunggu transisi.
+   3. Transisi singkat: hover / warna / bayangan selesai dalam ~0,12 dtk, bukan 0,25-0,4 dtk.
+   4. Lebih ringan dilukis: backdrop-filter (blur kaca) dimatikan di HP / layar sentuh dan pada elemen yang berulang
+      (chip stok di setiap kartu menu); animasi dimatikan bila sistem meminta reduced motion.
+   ========================================================================== */
+
+/* 1. no tap delay, no grey flash on tap */
+a,
+button,
+summary,
+label,
+select,
+[role="button"],
+[role="tab"],
+[role="radio"],
+[role="checkbox"],
+input[type="checkbox"],
+input[type="radio"],
+input[type="range"] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* 2. pressed feedback. `scale` is its own property, so it never replaces a `transform` an element already has. */
+:where(button, [role="tab"], [role="radio"], a.br-card):not(:disabled):active {
+  scale: .965;
+  transition-duration: .05s !important;
+}
+
+/* large blocks (whole menu tile photo, big rows) should not visibly shrink */
+:where(.ks-tile-main, .backdrop, .ks-scrim, .modal-backdrop, .delete-overlay):active {
+  scale: 1;
+}
+
+/* 3. short transitions on everything that is tapped or hovered (theme-switching keeps its own, longer cross-fade) */
+:where(a, button, [role="tab"], [role="radio"], input, select, textarea, .ks-tile, .br-card) {
+  transition-duration: .12s !important;
+}
+
+/* the mobile drawer and the sheets keep a slightly longer slide so they still read as motion (drawer band: 250–320 ms, see lib/motion.ts) */
+.sidebar,
+.ks-side,
+.ks-ticket,
+.notification-panel {
+  transition-duration: .28s !important;
+}
+
+/* 4a. glass blur is the most expensive thing to paint on phones and tablets: use the (already translucent) plain color instead */
+@media (hover: none), (pointer: coarse), (max-width: 900px) {
+  *,
+  *::before,
+  *::after {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
+
+/* 4b. repeated small elements (one per menu tile / stat card) never blur, even on desktop */
+.ks-stock,
+.catalog-summary > div,
+.catalog-stock-float,
+.cx-hero-stats > div,
+.iv-hero-stats > div,
+.cx-eyebrow,
+.iv-eyebrow {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* 4c. people who asked the system for less motion get no animation */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: .001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* 5. loading skeleton: while the store data loads, the work area shows the shape of the page (shimmer blocks in the theme's own
+   colors) instead of a bare spinner on an empty background. Variables only, so light and dark both follow the theme. */
+.fx-skel {
+  --sk-a: color-mix(in srgb, var(--ink) 5%, var(--surface));
+  --sk-b: color-mix(in srgb, var(--ink) 10%, var(--surface));
+  display: grid;
+  gap: 16px;
+  padding: 4px 0;
+}
+
+.fx-skel i,
+.fx-skel-hero {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--sk-a);
+}
+
+/* The light band slides with `transform` (compositor only). The old version animated `background-position`, which repaints every
+   block on the main thread at every frame, exactly while the phone is busy downloading and hydrating the app. */
+.fx-skel i::after,
+.fx-skel-hero::after,
+.bs-nav i::after,
+.bs-title::after,
+.bs-pill::after,
+.bs-row i::after,
+.bs-hero::after,
+.bs-grid i::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  background: linear-gradient(90deg, transparent 0%, var(--sk-b) 50%, transparent 100%);
+  transform: translate3d(-100%, 0, 0);
+  animation: fx-sweep 1.2s linear infinite;
+}
+
+.fx-skel-row,
+.fx-skel-grid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.fx-skel-row i {
+  height: 84px;
+}
+
+.fx-skel-hero {
+  height: 240px;
+}
+
+.fx-skel-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.fx-skel-grid i {
+  height: 150px;
+}
+
+@media (max-width: 700px) {
+  .fx-skel-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .fx-skel-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .fx-skel-hero {
+    height: 180px;
+  }
+}
+
+@keyframes fx-sweep {
+  to {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
+/* 6. boot shell (components/shared/boot-shell.tsx): the first thing painted from the server HTML, before JavaScript runs. It is the outline of
+   the app (sidebar, top bar, cards) in the theme's own colors, so opening a website never shows a blank or black "loading" page.
+   Variables only, so light and dark both follow the theme. */
+.bs {
+  --sk-a: color-mix(in srgb, var(--ink) 5%, var(--surface));
+  --sk-b: color-mix(in srgb, var(--ink) 10%, var(--surface));
+  display: grid;
+  grid-template-columns: 264px minmax(0, 1fr);
+  min-height: 100vh;
+  min-height: 100dvh;
+  color: var(--ink);
+  background: var(--bg);
+}
+
+.bs-side {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  padding: 22px 18px;
+  border-right: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.bs-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.bs-logo,
+.bs-menu b {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  color: #fff;
+  font: 800 18px Manrope, sans-serif;
+  border-radius: 13px;
+  background: linear-gradient(135deg, #ff7a45, #ff5a2c);
+}
+
+.bs-name b {
+  display: block;
+  font: 800 16px Manrope, sans-serif;
+}
+
+.bs-name small {
+  display: block;
+  color: var(--muted);
+  font-size: 10.5px;
+  letter-spacing: .08em;
+}
+
+.bs-nav {
+  display: grid;
+  gap: 10px;
+}
+
+.bs-nav i,
+.bs-title,
+.bs-pill,
+.bs-row i,
+.bs-hero,
+.bs-grid i {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--sk-a);
+}
+
+.bs-nav i {
+  height: 42px;
+}
+
+/* the work area sits on --bg, so its blocks start from --surface (white / dark card) and carry a hairline: they stay visible in both themes */
+.bs-main {
+  --sk-a: var(--surface);
+  --sk-b: color-mix(in srgb, var(--ink) 7%, var(--surface));
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  min-width: 0;
+  padding: 22px 26px;
+}
+
+.bs-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 48px;
+}
+
+.bs-menu {
+  display: none;
+}
+
+.bs-main i,
+.bs-hero {
+  border: 1px solid var(--line);
+}
+
+.bs-title {
+  width: min(260px, 50%);
+  height: 28px;
+}
+
+.bs-pill {
+  width: 120px;
+  height: 40px;
+  margin-left: auto;
+  border-radius: 999px;
+}
+
+.bs-row,
+.bs-grid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.bs-row i {
+  height: 92px;
+  border-radius: 20px;
+}
+
+.bs-hero {
+  height: 240px;
+  border-radius: 20px;
+}
+
+.bs-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.bs-grid i {
+  height: 150px;
+  border-radius: 20px;
+}
+
+@media (max-width: 900px) {
+  .bs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bs-side {
+    display: none;
+  }
+
+  .bs-main {
+    padding: 16px;
+  }
+
+  .bs-menu {
+    display: block;
+  }
+
+  .bs-menu b {
+    width: 38px;
+    height: 38px;
+  }
+
+  .bs-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .bs-row i {
+    height: 84px;
+  }
+
+  .bs-hero {
+    height: 180px;
+  }
+
+  .bs-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 7. a swipe that reaches the end of a drawer, sheet, panel or modal body stays there instead of scrolling the page behind it.
+   Harmless on elements that do not scroll; only changes what happens at the scroll limit. */
+.sidebar,
+.notification-panel,
+.notification-list,
+.modal,
+.cx-modal,
+.delete-dialog,
+.order-detail-modal,
+.orders-period-sheet,
+.ks-side,
+.ks-ticket {
+  overscroll-behavior: contain;
+}
